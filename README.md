@@ -4,7 +4,7 @@ A 15-slot multi-effects rack audio plugin (VST3 / AU) inspired by Zoom MultiStom
 
 ## Features
 
-- **15-Slot ZDL Effect Rack**: Loads Zoom `.zdl`/`.zd2` effect metadata (name, parameters, ranges) and processes audio with a C++ multi-effect DSP engine (`UniversalZdlDSP`).
+- **15-Slot ZDL Effect Rack**: Loads Zoom `.zdl`/`.zd2` effect metadata (name, parameters, ranges) and processes audio with a C++ multi-effect DSP engine (`UniversalZdlDSP`), plus a dedicated `TremoloZdlDSP` engine for `HarmMonk` (`Speed = 0` DAW BPM sync, `Harm` mode LR2 crossover + `depth^2` Phaser/Uni-Vibe sweep, and `Amp` mode EA/Diamond optical tremolo).
 - **Serial & Dual-Chain Routing**: Run all 15 slots in series, or enable Dual Mode (Slots 1–5 Pre-FX, Slots 6–10 Chain A, Slots 11–15 Chain B with blendable A/B mix).
 - **Quad IR Cabinet Loader**: 4-channel FFT overlap-add convolution engine supporting WAV impulse responses with per-channel level, pan, high-pass, and low-pass filters.
 - **Chromatic Tuner**: Built-in pitch detector with mute/pass-through modes.

@@ -515,7 +515,9 @@ protected:
             for (char& c : fxUpper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             const bool isTremoloFx = (fxUpper.find("TREM") != std::string::npos || fxUpper.find("MONK") != std::string::npos);
             if (isTremoloFx && pm.minVal == 0) {
-                if (pm.name == "Mode" && pm.maxVal == 1) {
+                if ((pm.name == "Speed" || pm.name == "Rate") && realVal == 0) {
+                    std::snprintf(enumSuffix, sizeof(enumSuffix), " (BPM)");
+                } else if (pm.name == "Mode" && pm.maxVal == 1) {
                     std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", realVal > 0 ? "Amp" : "Harm");
                 } else if ((pm.name == "Wave" || pm.name == "Shape") && pm.maxVal == 2) {
                     static const char* kWaves[3] = {"Sine", "Tri", "Sq"};
