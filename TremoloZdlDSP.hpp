@@ -35,7 +35,9 @@ public:
         fParamMax.fill(100);
 
         std::string ename = toUpperStr(meta.effectName);
-        fMode = (ename.find("HARM") != std::string::npos) ? 0 : 1;
+        fMode = (ename.find("HARM") != std::string::npos ||
+                 ename.find("MONK") != std::string::npos ||
+                 ename.find("BILLOW") != std::string::npos) ? 0 : 1;
 
         for (size_t i = 0; i < meta.parameters.size() && i < fParamRoles.size(); ++i) {
             const auto& pm = meta.parameters[i];

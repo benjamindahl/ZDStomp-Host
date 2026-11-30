@@ -568,7 +568,8 @@ private:
             return false;
         }
         if (ename.find("TREM") != std::string::npos ||
-            ename.find("MONK") != std::string::npos) {
+            ename.find("MONK") != std::string::npos ||
+            ename.find("BILLOW") != std::string::npos) {
             return true;
         }
         bool hasRate = false, hasDepth = false, hasTremShape = false;

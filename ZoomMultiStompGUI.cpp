@@ -513,7 +513,7 @@ protected:
             char enumSuffix[16] = "";
             std::string fxUpper = meta.effectName;
             for (char& c : fxUpper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            const bool isTremoloFx = (fxUpper.find("TREM") != std::string::npos || fxUpper.find("MONK") != std::string::npos);
+            const bool isTremoloFx = (fxUpper.find("TREM") != std::string::npos || fxUpper.find("MONK") != std::string::npos || fxUpper.find("BILLOW") != std::string::npos);
             if (isTremoloFx && pm.minVal == 0) {
                 if ((pm.name == "Speed" || pm.name == "Rate") && realVal == 0) {
                     std::snprintf(enumSuffix, sizeof(enumSuffix), " (BPM)");
