@@ -510,14 +510,32 @@ protected:
                 stroke();
             }
 
+            char enumSuffix[16] = "";
+            std::string fxUpper = meta.effectName;
+            for (char& c : fxUpper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            const bool isTremoloFx = (fxUpper.find("TREM") != std::string::npos || fxUpper.find("MONK") != std::string::npos);
+            if (isTremoloFx && pm.minVal == 0) {
+                if (pm.name == "Mode" && pm.maxVal == 1) {
+                    std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", realVal > 0 ? "Amp" : "Harm");
+                } else if ((pm.name == "Wave" || pm.name == "Shape") && pm.maxVal == 2) {
+                    static const char* kWaves[3] = {"Sine", "Tri", "Sq"};
+                    int wi = std::max(0, std::min(2, realVal));
+                    std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", kWaves[wi]);
+                } else if (pm.name == "Sync" && pm.maxVal == 9) {
+                    static const char* kSyncs[10] = {"Off", "1/1", "1/2.", "1/2", "1/4.", "1/4", "1/8.", "1/8", "1/8T", "1/16"};
+                    int si = std::max(0, std::min(9, realVal));
+                    std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", kSyncs[si]);
+                }
+            }
+
             char valBuf[96];
             if (isWaitingCC) {
-                std::snprintf(valBuf, sizeof(valBuf), "%d [%d..%d] [WAIT MIDI...]", realVal, pm.minVal, pm.maxVal);
+                std::snprintf(valBuf, sizeof(valBuf), "%d%s [%d..%d] [WAIT MIDI...]", realVal, enumSuffix, pm.minVal, pm.maxVal);
             } else if (mappedCC >= 0) {
-                if (mappedCC < 128) std::snprintf(valBuf, sizeof(valBuf), "%d [%d..%d] [CC%d]", realVal, pm.minVal, pm.maxVal, mappedCC);
-                else std::snprintf(valBuf, sizeof(valBuf), "%d [%d..%d] [NOTE %d]", realVal, pm.minVal, pm.maxVal, mappedCC - 128);
+                if (mappedCC < 128) std::snprintf(valBuf, sizeof(valBuf), "%d%s [%d..%d] [CC%d]", realVal, enumSuffix, pm.minVal, pm.maxVal, mappedCC);
+                else std::snprintf(valBuf, sizeof(valBuf), "%d%s [%d..%d] [NOTE %d]", realVal, enumSuffix, pm.minVal, pm.maxVal, mappedCC - 128);
             } else {
-                std::snprintf(valBuf, sizeof(valBuf), "%d [%d..%d]", realVal, pm.minVal, pm.maxVal);
+                std::snprintf(valBuf, sizeof(valBuf), "%d%s [%d..%d]", realVal, enumSuffix, pm.minVal, pm.maxVal);
             }
             fontSize(12.5f);
             fillColor(mappedCC >= 0 ? Color(130, 230, 155) : Color(210, 220, 230));
@@ -1170,12 +1188,11 @@ private:
         setParamAndNotify(kParamCabEnabled, ce);
         for (uint32_t s = 0; s < kMaxSlots; ++s) {
             uint32_t b = 1 + s * kParamsPerSlot;
-            for (uint32_t p = 0; p < kParamsPerSlot; ++p) setParamAndNotify(b + p, newSlotParams[s][p]);
             fSlotPaths[s] = newSlotPaths[s];
             char kb[32]; std::snprintf(kb, 32, "slot_%u_zdl", s);
             if (newSlotPaths[s].empty()) { fSlotMeta[s] = ZdlEffectMetadata{}; setState(kb, ""); }
             else { fSlotMeta[s] = ZdlParser::parseFile(newSlotPaths[s]); setState(kb, newSlotPaths[s].c_str()); }
-            setParamAndNotify(b, newSlotParams[s][0]);
+            for (uint32_t p = 0; p < kParamsPerSlot; ++p) setParamAndNotify(b + p, newSlotParams[s][p]);
         }
         for (uint32_t c = 0; c < 4; ++c) {
             if (!newCabPaths[c].empty() && newCabParams[c][0] <= 0.01f && newCabParams[c][3] <= 0.01f) {
