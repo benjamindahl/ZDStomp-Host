@@ -519,9 +519,9 @@ protected:
                     std::snprintf(enumSuffix, sizeof(enumSuffix), " (BPM)");
                 } else if (pm.name == "Mode" && pm.maxVal == 1) {
                     std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", realVal > 0 ? "Amp" : "Harm");
-                } else if ((pm.name == "Wave" || pm.name == "Shape") && pm.maxVal == 2) {
-                    static const char* kWaves[3] = {"Sine", "Tri", "Sq"};
-                    int wi = std::max(0, std::min(2, realVal));
+                } else if ((pm.name == "Wave" || pm.name == "Shape") && pm.maxVal >= 2 && pm.maxVal <= 4) {
+                    static const char* kWaves[5] = {"Sine", "Tri", "Sq", "Ramp", "Bump"};
+                    int wi = std::max(0, std::min(4, realVal));
                     std::snprintf(enumSuffix, sizeof(enumSuffix), " (%s)", kWaves[wi]);
                 } else if (pm.name == "Sync" && pm.maxVal == 9) {
                     static const char* kSyncs[10] = {"Off", "1/1", "1/2.", "1/2", "1/4.", "1/4", "1/8.", "1/8", "1/8T", "1/16"};

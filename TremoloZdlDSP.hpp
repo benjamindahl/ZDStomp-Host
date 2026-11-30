@@ -26,7 +26,8 @@ public:
         kRoleWave  = 4,
         kRoleSync  = 5,
         kRoleLevel = 6,
-        kRoleTone  = 7
+        kRoleTone  = 7,
+        kRolePan   = 8
     };
 
     explicit TremoloZdlDSP(const ZdlEffectMetadata& meta) {
@@ -60,6 +61,8 @@ public:
                 fParamRoles[i] = kRoleLevel;
             } else if (p.find("TONE") != std::string::npos || p.find("COLOR") != std::string::npos) {
                 fParamRoles[i] = kRoleTone;
+            } else if (p.find("PAN") != std::string::npos || p.find("SPREAD") != std::string::npos || p.find("WIDTH") != std::string::npos) {
+                fParamRoles[i] = kRolePan;
             }
         }
         reset();
@@ -71,6 +74,7 @@ public:
         fSmoothParam = 1.0f - std::pow(1.0f - 0.005f, static_cast<float>(ratio));
         fSmoothFilter = 1.0f - std::pow(1.0f - 0.05f, static_cast<float>(ratio / 8.0));
         fSqSlewCoeff = 1.0f - std::pow(1.0f - 0.045f, static_cast<float>(ratio));
+        fRampSlewCoeff = 1.0f - std::pow(1.0f - 0.065f, static_cast<float>(ratio));
         reset();
     }
 
@@ -83,7 +87,8 @@ public:
         fAp1.fill(0.0f);
         fAp2.fill(0.0f);
         fAmpTone.fill(0.0f);
-        fSqSlew = 1.0f;
+        fSqSlew.fill(1.0f);
+        fRampSlew.fill(0.0f);
         fFirstBlock = true;
     }
 
@@ -120,20 +125,23 @@ public:
                 fMode = (value > fParamMin[index]) ? 1 : 0;
                 break;
             case kRoleWave:
-                fWave = clampVal(value - fParamMin[index], 0, 2);
+                fWave = clampVal(value - fParamMin[index], 0, 4);
                 break;
             case kRoleSync:
                 fSyncIdx = clampVal(value - fParamMin[index], 0, 9);
                 break;
             case kRoleLevel: {
                 float raw = (fParamMax[index] > 100)
-                    ? clampVal(static_cast<float>(value) / 100.0f, 0.0f, 1.5f)
+                    ? clampVal(static_cast<float>(value) / 100.0f, 0.0f, 2.0f)
                     : norm01();
                 fLevelTarget = (raw > 1.0f) ? (1.0f + 2.0f * (raw - 1.0f)) : raw;
                 break;
             }
             case kRoleTone:
                 fToneKnob = norm01();
+                break;
+            case kRolePan:
+                fPanTarget = norm01();
                 break;
             default:
                 break;
@@ -187,6 +195,7 @@ public:
             fDepth = targetDepth;
             fMix = fMixTarget;
             fLevel = fLevelTarget;
+            fPan = fPanTarget;
             fGXover = targetGXover;
             fGAmpTone = targetGAmp;
             fAmpBright = targetBright;
@@ -197,7 +206,9 @@ public:
         const float isHarm = 1.0f - isAmp;
         const float wTri = (fWave == 1) ? 1.0f : 0.0f;
         const float wSq = (fWave == 2) ? 1.0f : 0.0f;
-        const float wSine = 1.0f - wTri - wSq;
+        const float wRamp = (fWave == 3) ? 1.0f : 0.0f;
+        const float wBump = (fWave == 4) ? 1.0f : 0.0f;
+        const float wSine = 1.0f - wTri - wSq - wRamp - wBump;
         const float ampMixLP = (fToneKnob < 0.5f) ? 1.0f : 0.0f;
         const float ampMixRaw = 1.0f - ampMixLP;
         const float apScale = static_cast<float>(44100.0 / fSampleRate);
@@ -206,35 +217,43 @@ public:
             fDepth += fSmoothParam * (targetDepth - fDepth);
             fMix += fSmoothParam * (fMixTarget - fMix);
             fLevel += fSmoothParam * (fLevelTarget - fLevel);
+            fPan += fSmoothParam * (fPanTarget - fPan);
             fGXover += fSmoothFilter * (targetGXover - fGXover);
             fGAmpTone += fSmoothFilter * (targetGAmp - fGAmpTone);
             fAmpBright += fSmoothFilter * (targetBright - fAmpBright);
 
-            float t = static_cast<float>(static_cast<int32_t>(fPhase)) * (1.0f / 2147483648.0f);
-            float at = std::fabs(t);
-
-            float y = 4.0f * t * (1.0f - at);
-            float lfoSine = 0.225f * (y * std::fabs(y) - y) + y;
-            float lfoTri = 1.0f - 2.0f * at;
-            float sqTarget = (t >= 0.0f) ? 1.0f : -1.0f;
-            fSqSlew += fSqSlewCoeff * (sqTarget - fSqSlew);
-
-            float lfo = wSine * lfoSine + wTri * lfoTri + wSq * fSqSlew;
-
-            float uBase = 0.5f + 0.5f * lfo;
-            float uSine = uBase * (0.55f + 0.45f * uBase);
-            float uAmp = wSine * uSine + (1.0f - wSine) * uBase;
-            float gLowH = (1.0f - fDepth) + fDepth * uBase;
-            float gHighH = (1.0f - fDepth) + fDepth * (1.0f - uBase);
-            float gAmp = ((1.0f - fDepth) + fDepth * uAmp) * (1.0f + 0.20f * fDepth);
-
-            float vibeAmt = fDepth * fDepth;
-            float gMod = clampVal(fGXover * (1.0f + 0.55f * vibeAmt * lfo), 0.0002f, 0.699f);
-            float a = 1.0f - clampVal((0.035f + 0.170f * uBase) * apScale, 0.005f, 0.45f);
-            float vibeMix = 0.45f * vibeAmt;
+            uint32_t panOffset = static_cast<uint32_t>(static_cast<int32_t>(fPan * 1073741824.0f)) << 1;
 
             float chIn[2] = { left[i], right[i] };
             for (int c = 0; c < 2; ++c) {
+                uint32_t ph = (c == 0) ? fPhase : (fPhase + panOffset);
+                float t = static_cast<float>(static_cast<int32_t>(ph)) * (1.0f / 2147483648.0f);
+                float at = std::fabs(t);
+
+                float y = 4.0f * t * (1.0f - at);
+                float lfoSine = 0.225f * (y * std::fabs(y) - y) + y;
+                float lfoTri = 1.0f - 2.0f * at;
+                float sqTarget = (t >= 0.0f) ? 1.0f : -1.0f;
+                fSqSlew[c] += fSqSlewCoeff * (sqTarget - fSqSlew[c]);
+                float rampTarget = 2.0f * (static_cast<float>(ph) * (1.0f / 4294967296.0f)) - 1.0f;
+                fRampSlew[c] += fRampSlewCoeff * (rampTarget - fRampSlew[c]);
+                float xBump = 1.0f - at;
+                float lfoBump = 2.0f * (xBump * xBump * (3.0f - 2.0f * xBump)) - 1.0f;
+
+                float lfo = wSine * lfoSine + wTri * lfoTri + wSq * fSqSlew[c] + wRamp * fRampSlew[c] + wBump * lfoBump;
+
+                float uBase = 0.5f + 0.5f * lfo;
+                float uSine = uBase * (0.55f + 0.45f * uBase);
+                float uAmp = wSine * uSine + (1.0f - wSine) * uBase;
+                float gLowH = (1.0f - fDepth) + fDepth * uBase;
+                float gHighH = (1.0f - fDepth) + fDepth * (1.0f - uBase);
+                float gAmp = ((1.0f - fDepth) + fDepth * uAmp) * (1.0f + 0.20f * fDepth);
+
+                float vibeAmt = fDepth * fDepth;
+                float gMod = clampVal(fGXover * (1.0f + 0.55f * vibeAmt * lfo), 0.0002f, 0.699f);
+                float a = 1.0f - clampVal((0.035f + 0.170f * uBase) * apScale, 0.005f, 0.45f);
+                float vibeMix = 0.45f * vibeAmt;
+
                 float in = chIn[c];
 
                 fLp1[c] += gMod * (in - fLp1[c]);
@@ -271,6 +290,7 @@ private:
     float fSmoothParam = 0.005f;
     float fSmoothFilter = 0.00639f;
     float fSqSlewCoeff = 0.045f;
+    float fRampSlewCoeff = 0.065f;
 
     std::array<int, 12> fParamRoles{};
     std::array<int32_t, 12> fParamMin{};
@@ -283,14 +303,16 @@ private:
     int fSyncIdx = 0;
     float fLevelTarget = 1.0f;
     float fToneKnob = 0.5f;
+    float fPanTarget = 0.0f;
     float fTempoBpm = 120.0f;
 
     uint32_t fPhase = 0u;
     std::array<float, 2> fLp1{}, fLp2{}, fHp1{}, fHp2{}, fAp1{}, fAp2{}, fAmpTone{};
-    float fSqSlew = 1.0f;
+    std::array<float, 2> fSqSlew{1.0f, 1.0f}, fRampSlew{0.0f, 0.0f};
     float fDepth = 0.0f;
     float fMix = 1.0f;
     float fLevel = 1.0f;
+    float fPan = 0.0f;
     float fGXover = 0.052f;
     float fGAmpTone = 1.0f;
     float fAmpBright = 0.0f;
