@@ -185,11 +185,12 @@ public:
         float w = static_cast<float>(2.0 * M_PI * static_cast<double>(fc) / fSampleRate);
         float targetGXover = clampVal(w - 0.5f * w * w, 0.0005f, 0.45f);
 
-        float g44 = (fToneKnob < 0.5f) ? (0.30f + 1.40f * fToneKnob) : 0.22f;
+        float tNorm = 2.0f * fToneKnob;
+        float g44 = (fToneKnob < 0.5f) ? (0.06f + 0.94f * (tNorm * tNorm)) : 0.22f;
         float targetGAmp = (g44 >= 0.9999f)
             ? 1.0f
             : clampVal(1.0f - std::pow(1.0f - g44, static_cast<float>(44100.0 / fSampleRate)), 0.01f, 1.0f);
-        float targetBright = (fToneKnob < 0.5f) ? 0.0f : (0.70f * (fToneKnob - 0.5f));
+        float targetBright = (fToneKnob < 0.5f) ? 0.0f : (1.60f * (fToneKnob - 0.5f));
 
         if (fFirstBlock) {
             fDepth = targetDepth;
@@ -271,12 +272,15 @@ public:
                 fAp2[c] = y1 + a * y2;
                 harm += vibeMix * (y2 - harm);
 
+                float dryRef = fLp2[c] - h2;
                 float ampRaw = in * gAmp;
-                fAmpTone[c] += fGAmpTone * (ampRaw - fAmpTone[c]);
-                float ampOut = ampMixLP * fAmpTone[c] + ampMixRaw * (ampRaw + fAmpBright * (ampRaw - fAmpTone[c]));
 
-                float wet = isHarm * harm + isAmp * ampOut;
-                float out = (in + fMix * (wet - in)) * fLevel;
+                float rawWet = isHarm * harm + isAmp * ampRaw;
+                fAmpTone[c] += fGAmpTone * (rawWet - fAmpTone[c]);
+                float wet = ampMixLP * fAmpTone[c] + ampMixRaw * (rawWet + fAmpBright * (rawWet - fAmpTone[c]));
+
+                float dry = isHarm * dryRef + isAmp * in;
+                float out = (dry + fMix * (wet - dry)) * fLevel;
                 if (c == 0) left[i] = out;
                 else right[i] = out;
             }
