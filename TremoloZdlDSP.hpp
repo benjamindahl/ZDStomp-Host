@@ -248,7 +248,7 @@ public:
                 float uAmp = wSine * uSine + (1.0f - wSine) * uBase;
                 float gLowH = (1.0f - fDepth) + fDepth * uBase;
                 float gHighH = (1.0f - fDepth) + fDepth * (1.0f - uBase);
-                float gAmp = ((1.0f - fDepth) + fDepth * uAmp) * (1.0f + 0.20f * fDepth);
+                float gAmp = ((1.0f - fDepth) + fDepth * uAmp) * (1.0f + 0.75f * fDepth);
 
                 float vibeAmt = fDepth * fDepth;
                 float gMod = clampVal(fGXover * (1.0f + 0.55f * vibeAmt * lfo), 0.0002f, 0.699f);
@@ -264,7 +264,7 @@ public:
                 float h2 = h1 - fHp2[c];
                 fHp2[c] += gMod * h2;
 
-                float harm = fLp2[c] * gLowH - h2 * gHighH;
+                float harm = (fLp2[c] * gLowH - h2 * gHighH) * (1.0f + 0.95f * fDepth);
 
                 float y1 = -a * harm + fAp1[c];
                 fAp1[c] = harm + a * y1;
